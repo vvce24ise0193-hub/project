@@ -1,0 +1,122 @@
+To design and develop a secure session management system using JSON Web
+Tokens (JWT) in Express.js, enabling user authentication, token generation, and
+validation for protected routes without maintaining server-side session data.
+Solution
+STEP 1: Create a New Express.js Project
+STEP 2: Install Dependencies
+npm install express jsonwebtoken bcrypt
+STEP 3:
+App.js
+const express = require(&#39;express&#39;);
+const authRoutes = require(&#39;./routes/authRoutes&#39;);
+const app = express();
+app.use(express.json());
+app.use(&#39;/&#39;, authRoutes);
+app.listen(3000, () =&gt; {
+console.log(&#39;Server running on port 3000&#39;);
+});
+module.exports = app;
+Step 4: Create routes/authRoutes.js
+This file handles user registration, login, JWT generation, and protected route
+access.
+authRoutes.js
+const express = require(&#39;express&#39;);
+const jwt = require(&#39;jsonwebtoken&#39;);
+const bcrypt = require(&#39;bcrypt&#39;);
+const router = express.Router();
+const SECRET_KEY = &#39;mySecretKeyVVCE&#39;;
+// Temporary user storage in array
+let users = [];
+
+// User Registration
+
+router.post(&#39;/register&#39;, async (req, res) =&gt; {
+const { username, password } = req.body;
+const hashedPassword = await bcrypt.hash(password, 10);
+users.push({
+username,
+password: hashedPassword
+});
+// stores the user details in the array
+res.json({ message: &#39;User registered successfully&#39; });
+});
+// User Login
+router.post(&#39;/login&#39;, async (req, res) =&gt; {
+const { username, password } = req.body;
+const user = users.find(u =&gt; u.username === username);
+// u.username represents the username stored in current user object (or) in users
+array
+// u → Represents the current user object.
+// u.username → Username stored in the array.
+// username → Username entered during login.
+// === → Compares two values.
+// user → Stores the matching user object
+if (!user) {
+return res.status(401).json({
+message: &#39;Invalid username or password&#39;
+});
+}
+const validPassword = await bcrypt.compare(
+password,
+user.password //matched user password encrypted
+);
+if (!validPassword) {
+return res.status(401).json({
+message: &#39;Invalid username or password&#39;
+});
+}
+// Generate JWT
+const token = jwt.sign(
+{ username: user.username },
+SECRET_KEY,
+{ expiresIn: &#39;1h&#39; }
+);
+res.json({
+message: &#39;Login successful&#39;,
+
+token: token
+});
+});
+// Protected Route
+const authMiddleware = require(&#39;../middleware/authMiddleware&#39;);
+router.get(&#39;/profile&#39;, authMiddleware, (req, res) =&gt; {
+res.json({
+message: &#39;Access granted&#39;,
+user: req.user
+});
+});
+module.exports = router;
+Step 5: Create middleware/authMiddleware.js
+This middleware validates the JWT before allowing access to protected routes.
+authMiddleware.js
+const jwt = require(&#39;jsonwebtoken&#39;);
+const SECRET_KEY = &#39;mySecretKeyVVCE&#39;;
+function authMiddleware(req, res, next) {
+const authHeader = req.headers[&#39;authorization&#39;];
+//result is variable takes value..[Authorization: Bearer eyJhbGciOiJIUzI1Ni….
+const token = authHeader &amp;&amp; authHeader.split(&#39; &#39;)[1];
+//split(&#39; &#39;) separates the word Bearer and the token.
+//[1] extracts the actual JWT.
+//If the header is missing, the token becomes undefined.
+if (!token) {
+return res.status(401).json({
+message: &#39;Access denied. Token missing.&#39;
+});
+}
+try {
+const decoded = jwt.verify(token, SECRET_KEY);
+//Verifies the token using the secret key.
+//Checks the token signature and expiration.
+//Returns decoded payload if verification succeeds.
+req.user = decoded;
+//Stores the decoded user information in request object and can access it by
+req.user
+next();
+} catch (error) {
+
+res.status(403).json({
+message: &#39;Invalid or expired token&#39;
+});
+}
+}
+module.exports = authMiddleware;
