@@ -1,1 +1,86 @@
+Implement traditional server-based session management using Express.js, wherein
+user session data is stored and maintained on the server to enable stateful
+authentication and secure tracking of user interactions across multiple HTTP
+requests.
+Solutions:
+Step 1: Create Project
+Step 2: Install required modules
+npm install express express-session
+Step 3: In App.js
+const express = require(&#39;express&#39;);
+const session = require(&#39;express-session&#39;);
+const app = express();
+// Middleware to read form data
+app.use(express.urlencoded({ extended: true }));
+// Session configuration
+app.use(session({
+secret: &#39;mySecretKey&#39;,
+resave: false,
+saveUninitialized: false,
+cookie: {
+maxAge: 60000, // 1 minute
+httpOnly: true
+}
+}));
+// Login page
+app.get(&#39;/&#39;, (req, res) =&gt; {
+res.send(`
+&lt;h2&gt;User Login&lt;/h2&gt;
+&lt;form method=&quot;POST&quot; action=&quot;/login&quot;&gt;
+Username: &lt;input type=&quot;text&quot; name=&quot;username&quot; required&gt;
+&lt;br&gt;&lt;br&gt;
+Password: &lt;input type=&quot;password&quot; name=&quot;password&quot; required&gt;
+&lt;br&gt;&lt;br&gt;
+&lt;button type=&quot;submit&quot;&gt;Login&lt;/button&gt;
 
+&lt;/form&gt;
+`);
+});
+// Login route
+app.post(&#39;/login&#39;, (req, res) =&gt; { const { username, password } = req.body;
+// Demo authentication
+if (username === &#39;admin&#39; &amp;&amp; password === &#39;1234&#39;)
+{
+// Create a new session ID after authentication
+req.session.regenerate((err) =&gt; {
+if (err) return res.send(&#39;Session error&#39;);
+req.session.username = username;
+req.session.visits = 0;
+res.redirect(&#39;/dashboard&#39;);
+});
+} else {
+res.send(&#39;Invalid username or password&#39;);
+}
+});
+// Dashboard route
+app.get(&#39;/dashboard&#39;, (req, res) =&gt; {
+if (req.session.username) {
+req.session.visits++;
+res.send(`
+&lt;h2&gt;Welcome ${req.session.username}&lt;/h2&gt;
+&lt;p&gt;You are successfully logged in.&lt;/p&gt;
+&lt;p&gt;Number of visits: ${req.session.visits}&lt;/p&gt;
+&lt;a href=&quot;/dashboard&quot;&gt;Refresh Dashboard&lt;/a&gt;
+&lt;br&gt;&lt;br&gt;
+&lt;a href=&quot;/logout&quot;&gt;Logout&lt;/a&gt;
+`);
+} else {
+res.send(&#39;Please login first. &lt;a href=&quot;/&quot;&gt;Login&lt;/a&gt;&#39;);
+}
+});
+
+// Logout route
+app.get(&#39;/logout&#39;, (req, res) =&gt; {
+req.session.destroy((err) =&gt; {
+if (err) {
+return res.send(&#39;Unable to logout&#39;);
+}
+res.clearCookie(&#39;connect.sid&#39;);
+res.send(&#39;Logged out successfully! &lt;a href=&quot;/&quot;&gt;Login Again&lt;/a&gt;&#39;);
+});
+});
+// Start server
+app.listen(3000, () =&gt; {
+console.log(&#39;Server running at http://localhost:3000&#39;);
+});
+module.exports = app;
